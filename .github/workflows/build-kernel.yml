@@ -38,8 +38,10 @@ jobs:
           set -euo pipefail
           sha=$(git ls-remote "https://github.com/${KERNEL_GH_REPO}" "refs/heads/${KERNEL_BRANCH}" | cut -f1)
           [ -n "$sha" ] || { echo "::error::branch ${KERNEL_BRANCH} not found"; exit 1; }
-          makefile=$(curl -fsSL "https://raw.githubusercontent.com/${KERNEL_GH_REPO}/${sha}/Makefile" | head -n 10)
-          version=$(awk '$1=="VERSION"{v=$3} $1=="PATCHLEVEL"{p=$3} $1=="SUBLEVEL"{s=$3} END{print v"."p"."s}' <<<"$makefile")
+          # Fetch the whole Makefile: piping curl into head would break the pipe under pipefail
+          makefile=$(curl -fsSL "https://raw.githubusercontent.com/${KERNEL_GH_REPO}/${sha}/Makefile")
+          version=$(awk 'NR<=10 && $1=="VERSION"{v=$3} NR<=10 && $1=="PATCHLEVEL"{p=$3} NR<=10 && $1=="SUBLEVEL"{s=$3} END{print v"."p"."s}' <<<"$makefile")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::could not parse kernel version (got '${version}')"; exit 1; }
           {
             echo "sha=${sha}"
             echo "version=${version}"
